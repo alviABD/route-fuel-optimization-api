@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Route & Fuel Optimization Engine</title>
+  <!-- Tailwind CSS CDN for sleek modern styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS & JS for interactive map rendering -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    #map { height: 600px; width: 100%; border-radius: 0.75rem; }
+    .custom-fuel-icon {
+      background: #ef4444;
+      color: white;
+      border-radius: 50%;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      border: 2px solid white;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <header class="bg-indigo-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">🚚 Route & Fuel Optimization Engine</h1>
+        <p class="text-xs text-indigo-200">Senior Django Backend Engineer Production Assignment</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/api/docs/" target="_blank" class="text-xs bg-indigo-700 hover:bg-indigo-600 px-3 py-1.5 rounded font-medium transition">API Docs (Swagger)</a>
+        <a href="/api/v1/health/" target="_blank" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 rounded font-medium transition">System Health</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left Column: Controls & Trip Summary -->
+    <div class="space-y-6">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="text-lg font-semibold mb-4 text-slate-800">Route Configuration</h2>
+        <form id="route-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Starting Location (USA)</label>
+            <input type="text" id="start-input" value="New York, NY" required
+                   class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                   placeholder="e.g. New York, NY">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Destination Location (USA)</label>
+            <input type="text" id="destination-input" value="Los Angeles, CA" required
+                   class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                   placeholder="e.g. Los Angeles, CA">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Max Range (mi)</label>
+              <input type="number" id="range-input" value="500" min="50" max="2000"
+                     class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Vehicle MPG</label>
+              <input type="number" id="mpg-input" value="10" min="1" max="100" step="0.5"
+                     class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Refuel Optimization Strategy</label>
+            <select id="policy-input" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="optimal">Optimal (Variable Lookahead Cost Minimization)</option>
+              <option value="full_tank">Full Tank (Fill to 50 Gallons at each stop)</option>
+            </select>
+          </div>
+
+          <button type="submit" id="submit-btn"
+                  class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-lg shadow transition flex items-center justify-center gap-2">
+            <span>Calculate Optimal Route</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Error / Feedback Alert -->
+      <div id="alert-box" class="hidden p-4 rounded-xl border text-sm"></div>
+
+      <!-- Results Summary Panel -->
+      <div id="summary-panel" class="hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <h3 class="text-md font-bold text-slate-800 border-b pb-2">Trip & Fuel Summary</h3>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div class="bg-slate-50 p-3 rounded-lg">
+            <span class="block text-xs text-slate-500">Total Distance</span>
+            <span id="res-distance" class="font-bold text-slate-900">-</span>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-lg">
+            <span class="block text-xs text-slate-500">Estimated Duration</span>
+            <span id="res-duration" class="font-bold text-slate-900">-</span>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-lg">
+            <span class="block text-xs text-slate-500">Total Fuel Needed</span>
+            <span id="res-fuel-req" class="font-bold text-slate-900">-</span>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-lg">
+            <span class="block text-xs text-slate-500">Fuel Purchased</span>
+            <span id="res-fuel-bought" class="font-bold text-slate-900">-</span>
+          </div>
+          <div class="bg-emerald-50 p-3 rounded-lg col-span-2 border border-emerald-200">
+            <span class="block text-xs text-emerald-700 font-medium">Total Fuel Expenditure</span>
+            <span id="res-total-cost" class="text-xl font-extrabold text-emerald-800">$0.00</span>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-lg col-span-2">
+            <span class="block text-xs text-slate-500">Recommended Stops</span>
+            <span id="res-stops-count" class="font-bold text-slate-900">0 stops</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Interactive Map & Stops Table -->
+    <div class="lg:col-span-2 space-y-6">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div id="map"></div>
+      </div>
+
+      <!-- Recommended Fuel Stops Detail Table -->
+      <div id="stops-table-container" class="hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <h3 class="text-md font-bold text-slate-800 mb-3">Recommended Fuel Stops Breakdown</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 uppercase">
+                <th class="py-2.5 px-3">#</th>
+                <th class="py-2.5 px-3">Station Name & Location</th>
+                <th class="py-2.5 px-3">Mile Marker</th>
+                <th class="py-2.5 px-3">Price / Gal</th>
+                <th class="py-2.5 px-3">Gallons Bought</th>
+                <th class="py-2.5 px-3">Purchase Cost</th>
+                <th class="py-2.5 px-3">Post-Stop Range</th>
+              </tr>
+            </thead>
+            <tbody id="stops-tbody" class="divide-y divide-slate-100">
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Initialize Leaflet Map centered on US
+    const map = L.map('map').setView([39.8283, -98.5795], 4);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    let routeLayer = null;
+    let markersLayer = L.layerGroup().addTo(map);
+
+    const form = document.getElementById('route-form');
+    const submitBtn = document.getElementById('submit-btn');
+    const alertBox = document.getElementById('alert-box');
+    const summaryPanel = document.getElementById('summary-panel');
+    const stopsTableContainer = document.getElementById('stops-table-container');
+    const stopsTbody = document.getElementById('stops-tbody');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<span>Computing optimal route...</span>`;
+      alertBox.classList.add('hidden');
+
+      const payload = {
+        start: document.getElementById('start-input').value.trim(),
+        destination: document.getElementById('destination-input').value.trim(),
+        max_range_miles: parseFloat(document.getElementById('range-input').value) || 500,
+        mpg: parseFloat(document.getElementById('mpg-input').value) || 10,
+        refuel_policy: document.getElementById('policy-input').value
+      };
+
+      try {
+        const response = await fetch('/api/v1/route/optimize/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          showError(data.error || { message: 'Failed to optimize route.' });
+          return;
+        }
+
+        renderResults(data);
+      } catch (err) {
+        showError({ message: 'Network error or service unavailable: ' + err.message });
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `<span>Calculate Optimal Route</span>`;
+      }
+    });
+
+    function showError(err) {
+      alertBox.className = 'p-4 rounded-xl border text-sm bg-rose-50 border-rose-200 text-rose-800 space-y-2';
+      let html = `<p class="font-bold">Error: ${err.message || 'Request failed'}</p>`;
+      if (err.suggestions && err.suggestions.length > 0) {
+        html += `<p class="text-xs font-semibold text-rose-700 mt-2">Did you mean one of these?</p><ul class="list-disc list-inside text-xs mt-1 space-y-1">`;
+        err.suggestions.forEach(s => {
+          html += `<li><button type="button" class="underline hover:text-indigo-600" onclick="applySuggestion('${s.name}')">${s.name}</button></li>`;
+        });
+        html += `</ul>`;
+      }
+      alertBox.innerHTML = html;
+      alertBox.classList.remove('hidden');
+    }
+
+    function applySuggestion(suggestedName) {
+      // Clean up USA suffix for simpler input
+      const clean = suggestedName.replace(', USA', '');
+      const startField = document.getElementById('start-input');
+      const destField = document.getElementById('destination-input');
+      if (alertBox.innerText.includes('starting location')) {
+        startField.value = clean;
+      } else {
+        destField.value = clean;
+      }
+      form.requestSubmit();
+    }
+
+    function renderResults(data) {
+      markersLayer.clearLayers();
+      if (routeLayer) map.removeLayer(routeLayer);
+
+      // Render GeoJSON Route
+      routeLayer = L.geoJSON(data.route_geometry, {
+        style: { color: '#4f46e5', weight: 5, opacity: 0.8 }
+      }).addTo(map);
+
+      map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
+
+      // Start Marker
+      L.marker([data.start.latitude, data.start.longitude], {
+        title: 'Start: ' + data.start.name
+      }).addTo(markersLayer).bindPopup(`<b>Start:</b> ${data.start.name}`);
+
+      // Destination Marker
+      L.marker([data.destination.latitude, data.destination.longitude], {
+        title: 'Destination: ' + data.destination.name
+      }).addTo(markersLayer).bindPopup(`<b>Destination:</b> ${data.destination.name}`);
+
+      // Render Fuel Stops
+      stopsTbody.innerHTML = '';
+      data.recommended_stops.forEach(st => {
+        const icon = L.divIcon({
+          className: 'custom-fuel-icon',
+          html: `<span>${st.stop_number}</span>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const popupContent = `
+          <div class="text-xs space-y-1">
+            <p class="font-bold text-sm text-indigo-900">Stop #${st.stop_number}: ${st.name}</p>
+            <p class="text-slate-600">${st.address}, ${st.city}, ${st.state}</p>
+            <hr class="my-1">
+            <p><b>Price:</b> $${st.retail_price.toFixed(3)} / gal</p>
+            <p><b>Purchased:</b> ${st.fuel_purchased_gallons} gal ($${st.purchase_cost_usd.toFixed(2)})</p>
+            <p><b>Mile Marker:</b> ${st.route_mile.toFixed(1)} mi</p>
+            <p><b>Post-Refuel Range:</b> ${st.range_remaining_miles.toFixed(1)} mi</p>
+          </div>
+        `;
+
+        L.marker([st.latitude, st.longitude], { icon })
+          .addTo(markersLayer)
+          .bindPopup(popupContent);
+
+        // Add table row
+        const row = document.createElement('tr');
+        row.className = 'hover:bg-slate-50';
+        row.innerHTML = `
+          <td class="py-2 px-3 font-bold text-indigo-600">#${st.stop_number}</td>
+          <td class="py-2 px-3">
+            <div class="font-semibold text-slate-800">${st.name}</div>
+            <div class="text-[11px] text-slate-500">${st.city}, ${st.state}</div>
+          </td>
+          <td class="py-2 px-3">${st.route_mile.toFixed(1)} mi</td>
+          <td class="py-2 px-3 font-semibold text-emerald-700">$${st.retail_price.toFixed(3)}</td>
+          <td class="py-2 px-3">${st.fuel_purchased_gallons} gal</td>
+          <td class="py-2 px-3 font-bold text-slate-900">$${st.purchase_cost_usd.toFixed(2)}</td>
+          <td class="py-2 px-3 text-indigo-700 font-medium">${st.range_remaining_miles.toFixed(1)} mi</td>
+        `;
+        stopsTbody.appendChild(row);
+      });
+
+      // Update Summary Cards
+      document.getElementById('res-distance').innerText = `${data.summary.total_distance_miles.toLocaleString()} mi`;
+      document.getElementById('res-duration').innerText = data.summary.estimated_duration_formatted;
+      document.getElementById('res-fuel-req').innerText = `${data.summary.total_fuel_required_gallons} gal`;
+      document.getElementById('res-fuel-bought').innerText = `${data.summary.total_fuel_purchased_gallons} gal`;
+      document.getElementById('res-total-cost').innerText = `$${data.summary.total_fuel_expenditure_usd.toFixed(2)}`;
+      document.getElementById('res-stops-count').innerText = `${data.summary.number_of_stops} stops recommended`;
+
+      summaryPanel.classList.remove('hidden');
+      if (data.recommended_stops.length > 0) {
+        stopsTableContainer.classList.remove('hidden');
+      } else {
+        stopsTableContainer.classList.add('hidden');
+      }
+    }
+  </script>
+</body>
+</html>

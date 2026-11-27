@@ -1,0 +1,146 @@
+{
+  "info": {
+    "_postman_id": "route-fuel-optimization-api-v1",
+    "name": "Route & Fuel Optimization API",
+    "description": "Complete Postman collection for Senior Django Backend Engineer Assignment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Optimize Route - NY to LA (Transcontinental)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New York, NY\",\n  \"destination\": \"Los Angeles, CA\",\n  \"max_range_miles\": 500.0,\n  \"mpg\": 10.0,\n  \"refuel_policy\": \"optimal\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/optimize/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", "optimize", ""]
+        }
+      }
+    },
+    {
+      "name": "2. Optimize Route - Short Trip (< 500 mi, 0 stops)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New York, NY\",\n  \"destination\": \"Washington, DC\",\n  \"max_range_miles\": 500.0,\n  \"mpg\": 10.0\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/optimize/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", "optimize", ""]
+        }
+      }
+    },
+    {
+      "name": "3. Optimize Route - Full Tank Policy",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New York, NY\",\n  \"destination\": \"Chicago, IL\",\n  \"max_range_miles\": 500.0,\n  \"mpg\": 10.0,\n  \"refuel_policy\": \"full_tank\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/optimize/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", "optimize", ""]
+        }
+      }
+    },
+    {
+      "name": "4. Typo Detection & Suggestions (New Yrok)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New Yrok\",\n  \"destination\": \"Los Angles\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/optimize/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", "optimize", ""]
+        }
+      }
+    },
+    {
+      "name": "5. Error Validation - Outside USA Location",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Toronto, ON\",\n  \"destination\": \"New York, NY\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/optimize/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", "optimize", ""]
+        }
+      }
+    },
+    {
+      "name": "6. Error Validation - Identical Start and Destination",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Chicago, IL\",\n  \"destination\": \"Chicago, IL\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/optimize/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", "optimize", ""]
+        }
+      }
+    },
+    {
+      "name": "7. System Health Check",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/health/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "health", ""]
+        }
+      }
+    },
+    {
+      "name": "8. OpenAPI 3.0 Schema",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/schema/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "schema", ""]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    }
+  ]
+}
