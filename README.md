@@ -324,3 +324,5 @@ Use this script during your Loom recording:
 - [x] 25 automated tests (100% passing)
 - [x] OpenAPI / Swagger documentation (`/api/docs/`)
 - [x] Postman-ready REST API
+- [x] GitHub Repository: [https://github.com/alviABD/route-fuel-optimization-api](https://github.com/alviABD/route-fuel-optimization-api)
+
