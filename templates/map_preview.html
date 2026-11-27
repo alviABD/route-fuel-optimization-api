@@ -10,20 +10,36 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    #map { height: 600px; width: 100%; border-radius: 0.75rem; }
+    #map { height: 620px; width: 100%; border-radius: 0.75rem; z-index: 1; }
     .custom-fuel-icon {
-      background: #ef4444;
-      color: white;
+      background: #f59e0b;
+      color: #ffffff;
       border-radius: 50%;
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: bold;
-      border: 2px solid white;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+      font-weight: 800;
+      font-size: 13px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.35);
     }
+    .custom-endpoint-icon {
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: white;
+      border: 2px solid white;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+    }
+    .endpoint-start { background: #10b981; }
+    .endpoint-dest { background: #ef4444; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
@@ -153,12 +169,23 @@
   </main>
 
   <script>
-    // Initialize Leaflet Map centered on US
-    const map = L.map('map').setView([39.8283, -98.5795], 4);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '© OpenStreetMap contributors'
+    // Initialize Leaflet Map with CartoDB Voyager tiles (100% free, unblocked, beautiful cartography)
+    const map = L.map('map', {
+      center: [39.8283, -98.5795],
+      zoom: 4,
+      scrollWheelZoom: true
+    });
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
     }).addTo(map);
+
+    // Ensure Leaflet resizes accurately after container render
+    window.addEventListener('load', () => {
+      setTimeout(() => map.invalidateSize(), 300);
+    });
 
     let routeLayer = null;
     let markersLayer = L.layerGroup().addTo(map);
@@ -221,11 +248,10 @@
     }
 
     function applySuggestion(suggestedName) {
-      // Clean up USA suffix for simpler input
       const clean = suggestedName.replace(', USA', '');
       const startField = document.getElementById('start-input');
       const destField = document.getElementById('destination-input');
-      if (alertBox.innerText.includes('starting location')) {
+      if (alertBox.innerText.includes('start location') || alertBox.innerText.includes('starting location')) {
         startField.value = clean;
       } else {
         destField.value = clean;
@@ -237,42 +263,66 @@
       markersLayer.clearLayers();
       if (routeLayer) map.removeLayer(routeLayer);
 
-      // Render GeoJSON Route
+      // Render GeoJSON Route Polyline (high-contrast indigo line)
       routeLayer = L.geoJSON(data.route_geometry, {
-        style: { color: '#4f46e5', weight: 5, opacity: 0.8 }
+        style: {
+          color: '#3b82f6',
+          weight: 6,
+          opacity: 0.9,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }
       }).addTo(map);
 
-      map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
+      // Force Leaflet to recalculate container bounds and fit bounds
+      setTimeout(() => {
+        map.invalidateSize();
+        if (routeLayer) {
+          map.fitBounds(routeLayer.getBounds(), { padding: [50, 50], maxZoom: 12 });
+        }
+      }, 150);
 
-      // Start Marker
-      L.marker([data.start.latitude, data.start.longitude], {
-        title: 'Start: ' + data.start.name
-      }).addTo(markersLayer).bindPopup(`<b>Start:</b> ${data.start.name}`);
+      // Start Marker (Green badge "A")
+      const startIcon = L.divIcon({
+        className: 'custom-endpoint-icon endpoint-start',
+        html: `<span>A</span>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      L.marker([data.start.latitude, data.start.longitude], { icon: startIcon })
+        .addTo(markersLayer)
+        .bindPopup(`<b>Start Origin:</b> ${data.start.name}`);
 
-      // Destination Marker
-      L.marker([data.destination.latitude, data.destination.longitude], {
-        title: 'Destination: ' + data.destination.name
-      }).addTo(markersLayer).bindPopup(`<b>Destination:</b> ${data.destination.name}`);
+      // Destination Marker (Red badge "B")
+      const destIcon = L.divIcon({
+        className: 'custom-endpoint-icon endpoint-dest',
+        html: `<span>B</span>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      L.marker([data.destination.latitude, data.destination.longitude], { icon: destIcon })
+        .addTo(markersLayer)
+        .bindPopup(`<b>Destination:</b> ${data.destination.name}`);
 
-      // Render Fuel Stops
+      // Render Fuel Stops (Amber numbered badges 1..N)
       stopsTbody.innerHTML = '';
       data.recommended_stops.forEach(st => {
         const icon = L.divIcon({
           className: 'custom-fuel-icon',
           html: `<span>${st.stop_number}</span>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 14]
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
         });
 
         const popupContent = `
-          <div class="text-xs space-y-1">
+          <div class="text-xs space-y-1 p-1">
             <p class="font-bold text-sm text-indigo-900">Stop #${st.stop_number}: ${st.name}</p>
             <p class="text-slate-600">${st.address}, ${st.city}, ${st.state}</p>
-            <hr class="my-1">
-            <p><b>Price:</b> $${st.retail_price.toFixed(3)} / gal</p>
-            <p><b>Purchased:</b> ${st.fuel_purchased_gallons} gal ($${st.purchase_cost_usd.toFixed(2)})</p>
+            <hr class="my-1 border-slate-200">
+            <p><b>Retail Price:</b> <span class="text-emerald-700 font-bold">$${st.retail_price.toFixed(3)}/gal</span></p>
+            <p><b>Fuel Purchased:</b> ${st.fuel_purchased_gallons} gal ($${st.purchase_cost_usd.toFixed(2)})</p>
             <p><b>Mile Marker:</b> ${st.route_mile.toFixed(1)} mi</p>
-            <p><b>Post-Refuel Range:</b> ${st.range_remaining_miles.toFixed(1)} mi</p>
+            <p><b>Remaining Range:</b> ${st.range_remaining_miles.toFixed(1)} mi</p>
           </div>
         `;
 
@@ -280,20 +330,20 @@
           .addTo(markersLayer)
           .bindPopup(popupContent);
 
-        // Add table row
+        // Add Table Row
         const row = document.createElement('tr');
-        row.className = 'hover:bg-slate-50';
+        row.className = 'hover:bg-slate-50 transition';
         row.innerHTML = `
-          <td class="py-2 px-3 font-bold text-indigo-600">#${st.stop_number}</td>
-          <td class="py-2 px-3">
+          <td class="py-2.5 px-3 font-bold text-indigo-600">#${st.stop_number}</td>
+          <td class="py-2.5 px-3">
             <div class="font-semibold text-slate-800">${st.name}</div>
             <div class="text-[11px] text-slate-500">${st.city}, ${st.state}</div>
           </td>
-          <td class="py-2 px-3">${st.route_mile.toFixed(1)} mi</td>
-          <td class="py-2 px-3 font-semibold text-emerald-700">$${st.retail_price.toFixed(3)}</td>
-          <td class="py-2 px-3">${st.fuel_purchased_gallons} gal</td>
-          <td class="py-2 px-3 font-bold text-slate-900">$${st.purchase_cost_usd.toFixed(2)}</td>
-          <td class="py-2 px-3 text-indigo-700 font-medium">${st.range_remaining_miles.toFixed(1)} mi</td>
+          <td class="py-2.5 px-3">${st.route_mile.toFixed(1)} mi</td>
+          <td class="py-2.5 px-3 font-semibold text-emerald-700">$${st.retail_price.toFixed(3)}</td>
+          <td class="py-2.5 px-3">${st.fuel_purchased_gallons} gal</td>
+          <td class="py-2.5 px-3 font-bold text-slate-900">$${st.purchase_cost_usd.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-indigo-700 font-medium">${st.range_remaining_miles.toFixed(1)} mi</td>
         `;
         stopsTbody.appendChild(row);
       });
