@@ -169,17 +169,16 @@
   </main>
 
   <script>
-    // Initialize Leaflet Map with CartoDB Voyager tiles (100% free, unblocked, beautiful cartography)
+    // Initialize Leaflet Map with Esri World Street Map (100% free, no API key, no watermarks, full high-res streets & highways)
     const map = L.map('map', {
       center: [39.8283, -98.5795],
       zoom: 4,
       scrollWheelZoom: true
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18,
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, METI, TomTom'
     }).addTo(map);
 
     // Ensure Leaflet resizes accurately after container render
@@ -261,23 +260,33 @@
 
     function renderResults(data) {
       markersLayer.clearLayers();
-      if (routeLayer) map.removeLayer(routeLayer);
+      if (routeLayer) {
+        map.removeLayer(routeLayer);
+        routeLayer = null;
+      }
 
-      // Render GeoJSON Route Polyline (high-contrast indigo line)
-      routeLayer = L.geoJSON(data.route_geometry, {
-        style: {
-          color: '#3b82f6',
-          weight: 6,
-          opacity: 0.9,
-          lineJoin: 'round',
-          lineCap: 'round'
-        }
-      }).addTo(map);
+      // Extract coordinates and convert GeoJSON [lon, lat] -> Leaflet [lat, lon]
+      const rawCoords = data.route_geometry.coordinates || [];
+      const latLngs = rawCoords.map(pt => [pt[1], pt[0]]);
+
+      // Outer outline for high visibility against any background
+      L.polyline(latLngs, {
+        color: '#1e3a8a',
+        weight: 8,
+        opacity: 0.6
+      }).addTo(markersLayer);
+
+      // Primary vibrant highway route line
+      routeLayer = L.polyline(latLngs, {
+        color: '#2563eb',
+        weight: 5,
+        opacity: 0.95
+      }).addTo(markersLayer);
 
       // Force Leaflet to recalculate container bounds and fit bounds
       setTimeout(() => {
         map.invalidateSize();
-        if (routeLayer) {
+        if (routeLayer && latLngs.length > 0) {
           map.fitBounds(routeLayer.getBounds(), { padding: [50, 50], maxZoom: 12 });
         }
       }, 150);
